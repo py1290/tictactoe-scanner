@@ -11,7 +11,7 @@ const EXPOSED = [2, 3, 4, 6, 14];
 const SIZE = Number(process.env.SCAN_SIZE) || 320;
 const IDLE = Number(process.env.SCAN_IDLE_MS) || 120000;
 const mb = () => Math.round(process.memoryUsage().rss / 1048576) + "MB";
-const modelPath = process.env.SCAN_MODEL || new URL("./models/640m_int8.onnx", import.meta.url).pathname;
+const modelPath = process.env.SCAN_MODEL || ["./models/640m_int8.onnx", "./640m_int8.onnx"].map((p) => new URL(p, import.meta.url).pathname).find((p) => fs.existsSync(p)) || new URL("./models/640m_int8.onnx", import.meta.url).pathname;   // پوشه‌ی models یا کنار همین فایل
 
 let lib = null, sess = null, idleT = null;
 async function getSession() {
