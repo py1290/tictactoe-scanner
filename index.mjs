@@ -8,6 +8,8 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 
 const EXPOSED = [2, 3, 4, 6, 14];
+const COVERED = [0, 16, 17];   // بخش‌های پوشیده، با وزن کمتر (NSFW_COVERED_W، پیش‌فرض ۰.۵)
+const COVERED_W = process.env.NSFW_COVERED_W !== undefined && Number.isFinite(Number(process.env.NSFW_COVERED_W)) ? Number(process.env.NSFW_COVERED_W) : 0.5;
 const SIZE = Number(process.env.SCAN_SIZE) || 320;
 const IDLE = Number(process.env.SCAN_IDLE_MS) || 120000;
 const mb = () => Math.round(process.memoryUsage().rss / 1048576) + "MB";
@@ -43,13 +45,14 @@ async function realScore(b64) {
     const res = await s.run({ [s.inputNames[0]]: tensor(b64) });
     const t = res[s.outputNames[0]];
     const [, a, b] = t.dims, chFirst = a < b, C = chFirst ? a : b, N = chFirst ? b : a;
-    let best = 0;
-    for (let n = 0; n < N; n++) for (const c of EXPOSED) {
+    let best = 0, cov = 0;
+    for (let n = 0; n < N; n++) for (const c of [...EXPOSED, ...COVERED]) {
         if (4 + c >= C) continue;
         const v = chFirst ? t.data[(4 + c) * N + n] : t.data[n * C + 4 + c];
-        if (v > best) best = v;
+        if (EXPOSED.includes(c)) { if (v > best) best = v; }
+        else if (v > cov) cov = v;
     }
-    return best;
+    return Math.max(best, cov * COVERED_W);
 }
 
 export function createScanner({ key, score = realScore, maxItems = 30 }) {
